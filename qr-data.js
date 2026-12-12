@@ -1,17 +1,19 @@
-window.QR_MATRICES={};[
-'Af3H+COg3XV26au3S12Cug/1X8ASAUaCWpdncQ75otl68/gAwBf2HKCKAXSGG6NqXX5uCd2/3/8=',
-'AfwX+C6g3VF26mu3SV2CMg/1X8AwAQXs5tXN6zWV5Pnu8/gAqDfyqmCAq3Sqq6XwXT4uCXs/2SQ=',
-'AfxX+Cug3VF26ou3SV2CEg/1X8A4AQWs49fNxaWW8XnlU/gAqDfxqmCQq3Trq6H4XT7uCXk/1QQ=',
-'Af3X+CGg3QV262u3XV2Ckg/1X8A2ARcvmROE9Ynk9h5sacAA7i/1bWCGcXXkm6WJ3SmyCRq/1ec=',
-'Af3n+Csg3R1264u3Sl2CGg/1X8AuAW40vdP1c2ghhksj6SMA8l/2x+CwSXRde68rXVWCCZaf0LI=',
-'Afz3+C4g3R126Uu3XV2Cag/1X8AOAVShKs4yP9RQJIwr4VIA1UfytiCPVXXtu6AvXVTGCIz/2UU=',
-'Afzn+Cug3XV26mu3TV2CMg/1X8A4AQUs6t/NnyWUI/nyT/gA6DfzqmCQq3Rrq6PwXS4uCH0/1TQ=',
-'Afwn+C8g3SV26cu3VV2CSg/1X8AeAVThJ0QyU3RQdwwg7VIAlUfytiCXVXXtu6Q3XWTGCAr/0UU=',
-'Af03+CQg3V126Qu3T12Cmg/1X8ACAUYCX9FnFe77dNl88/gAgBf1HKCCAXSGG6dqXV6uCVm/288=',
-'Af2X+Cmg3Wl26Cu3W12CYg/1X8AIAT8pf0nNtcyxArr4b/gAji/3jqCwr3VPO67kXT5uCGVf3bY=',
-'Afzn+C8g3XV26yu3RV2CMg/1X8A4AQVs7RHNtRWU83n3Y/gAqDfwqiCQr3Rqq6X4XR5uCH0/0SQ=',
-'Afyn+Cmg3RV26cu3VV2CCg/1X8AeAVThLUAyTyRRRww6aVIA9UfztmCHUXXsu6QvXWTGCIj/2VU=',
-'Af03+C2g3Tl262u3Tl2CWg/1X8AmAW70t1n1TZgjtUsiRSMA8l/3x6C4TXRce60rXXXCCZSf0JI=',
-'Afy3+C8g3V126+u3SV2CEg/1X8AwAQVs61nN8bWWcPnoU/gA6DfwqiCIr3Srq6PgXT6uCH0/2SQ=',
-'AfzH+Cmg3VF26uu3RV2Ccg/1X8AgAQVs6QHN4yWXsfnnX/gAyDfyqiCIr3Sqq6PwXR6uCH0/0SQ='
-].forEach((s,i)=>{const bits=Array.from(atob(s),c=>c.charCodeAt(0).toString(2).padStart(8,'0')).join('').slice(-441);const z='0'.repeat(29);window.QR_MATRICES[i+1]=[z,z,z,z,...Array.from({length:21},(_,y)=>'0000'+bits.slice(y*21,y*21+21)+'0000'),z,z,z,z]});
+// QR Code version 1-L, byte mode, mask 0. Four-module quiet zone.
+window.makeBazarQR=function(value){
+ const payload='BAZAR:'+value;if(!/^\d+$/.test(String(value))||payload.length>17)throw Error('Valor inválido');
+ const bits=[];function put(v,n){for(let i=n-1;i>=0;i--)bits.push((v>>i)&1)}
+ put(4,4);put(payload.length,8);for(const c of payload)put(c.charCodeAt(0),8);
+ put(0,Math.min(4,152-bits.length));while(bits.length%8)bits.push(0);
+ const data=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((s,b)=>s*2+b,0));for(let i=0;data.length<19;i++)data.push(i%2?17:236);
+ function mul(a,b){let p=0;while(b){if(b&1)p^=a;b>>=1;a<<=1;if(a&256)a^=285}return p}
+ let poly=[1],root=1;for(let i=0;i<7;i++){const next=Array(poly.length+1).fill(0);for(let j=0;j<poly.length;j++){next[j]^=poly[j];next[j+1]^=mul(poly[j],root)}poly=next;root=mul(root,2)}
+ const rem=[...data,...Array(7).fill(0)];for(let i=0;i<data.length;i++){const f=rem[i];for(let j=0;j<poly.length;j++)rem[i+j]^=mul(poly[j],f)}
+ const code=[...data,...rem.slice(-7)],m=Array.from({length:21},()=>Array(21).fill(null));
+ function set(y,x,v){if(y>=0&&y<21&&x>=0&&x<21)m[y][x]=v?1:0}
+ function finder(y,x){for(let dy=-1;dy<=7;dy++)for(let dx=-1;dx<=7;dx++){const inside=dy>=0&&dy<=6&&dx>=0&&dx<=6;set(y+dy,x+dx,inside&&(dy===0||dy===6||dx===0||dx===6||(dy>=2&&dy<=4&&dx>=2&&dx<=4)))}}
+ finder(0,0);finder(0,14);finder(14,0);
+ for(let i=8;i<13;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+ const fmt=0x77c4;for(let i=0;i<15;i++){const bit=(fmt>>i)&1;set(i<6?i:i<8?i+1:21-15+i,8,bit);set(8,i<8?20-i:i===8?7:14-i,bit)}set(13,8,1);
+ let k=0,up=true;for(let x=20;x>0;x-=2){if(x===6)x--;for(let p=0;p<21;p++){const y=up?20-p:p;for(let j=0;j<2;j++){const c=x-j;if(m[y][c]!==null)continue;const b=k<code.length*8?(code[k>>3]>>(7-k%8))&1:0;set(y,c,b^((y+c)%2===0?1:0));k++}}up=!up}
+ const z='0'.repeat(29);return [z,z,z,z,...m.map(r=>'0000'+r.join('')+'0000'),z,z,z,z]
+};
